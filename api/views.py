@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import transaction
 
 from rest_framework import generics, status, permissions
@@ -134,12 +136,7 @@ class CartItemDetailView(APIView):
 
 
 class CheckoutView(APIView):
-    """
-    Dummy checkout: validates delivery info, "simulates" a successful
-    payment (no real payment gateway involved), snapshots the current
-    cart into an Order + OrderItems, marks payment as Paid, and clears
-    the cart. No external payment provider is contacted.
-    """
+    """Creates a pending order for the frontend Paystack checkout."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -162,7 +159,7 @@ class CheckoutView(APIView):
             order = Order.objects.create(
                 user=request.user,
                 total_amount=total_amount,
-                payment_status=Order.PAYMENT_PAID,  # simulated payment always "succeeds"
+                payment_reference=f"SVA-{uuid.uuid4().hex}",
                 **serializer.validated_data,
             )
 
@@ -177,9 +174,35 @@ class CheckoutView(APIView):
                 for item in cart_items
             ])
 
-            cart.items.all().delete()
-
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+
+class PaystackVerifyView(APIView):
+    """Receives payment verification from the frontend and fulfills the order.
+    The frontend handles Paystack verification directly using its own key.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        reference = request.data.get("reference")
+        if not reference:
+            return Response({"detail": "reference is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            order = Order.objects.get(user=request.user, payment_reference=reference)
+        except Order.DoesNotExist:
+            return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if order.payment_status == Order.PAYMENT_PAID:
+            return Response(OrderSerializer(order).data)
+
+        with transaction.atomic():
+            order.payment_status = Order.PAYMENT_PAID
+            order.save(update_fields=["payment_status"])
+            CartItem.objects.filter(cart__user=request.user).delete()
+
+        return Response(OrderSerializer(order).data)
 
 
 class OrderDetailView(generics.RetrieveAPIView):
@@ -189,4 +212,22 @@ class OrderDetailView(generics.RetrieveAPIView):
     lookup_url_kwarg = "order_number"
 
     def get_queryset(self):
-        return Order.objects.filter(user=self.request.user)
+        return Order.objects.filter(user=self.request.user).prefetch_related("items")
+
+
+class OrderListView(generics.ListAPIView):
+    serializer_class = OrderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Order.objects.filter(user=self.request.user).prefetch_related("items")
+
+
+class OrderTrackingView(generics.RetrieveAPIView):
+    serializer_class = OrderSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    lookup_field = "tracking_id"
+    lookup_url_kwarg = "tracking_id"
+
+    def get_queryset(self):
+        return Order.objects.filter(user=self.request.user).prefetch_related("items")

@@ -16,5 +16,8 @@ urlpatterns = [
     path("cart/items/<int:item_id>/", views.CartItemDetailView.as_view()),
 
     path("checkout/", views.CheckoutView.as_view()),
+    path("payments/paystack/verify/", views.PaystackVerifyView.as_view()),
+    path("orders/", views.OrderListView.as_view()),
     path("orders/<str:order_number>/", views.OrderDetailView.as_view()),
+    path("orders/track/<str:tracking_id>/", views.OrderTrackingView.as_view()),
 ]

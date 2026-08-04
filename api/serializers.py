@@ -119,6 +119,8 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "order_number",
+            "tracking_id",
+            "payment_reference",
             "full_name",
             "phone",
             "address",
@@ -126,6 +128,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "state",
             "total_amount",
             "payment_status",
+            "fulfillment_status",
             "estimated_delivery_date",
             "created_at",
             "items",

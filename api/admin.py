@@ -9,9 +9,10 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ("order_number", "user", "full_name", "total_amount", "payment_status", "created_at")
-    list_filter = ("payment_status",)
-    search_fields = ("order_number", "full_name", "user__email")
+    list_display = ("order_number", "tracking_id", "user", "full_name", "total_amount", "payment_status", "fulfillment_status", "created_at")
+    list_filter = ("payment_status", "fulfillment_status")
+    search_fields = ("order_number", "tracking_id", "full_name", "user__email")
+    list_editable = ("fulfillment_status",)
     inlines = [OrderItemInline]
 
 

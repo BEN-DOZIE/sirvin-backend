@@ -71,9 +71,19 @@ class Order(models.Model):
         (PAYMENT_PAID, "Paid"),
         (PAYMENT_FAILED, "Failed"),
     ]
+    FULFILLMENT_PENDING = "pending"
+    FULFILLMENT_PROCESSING = "processing"
+    FULFILLMENT_DELIVERED = "delivered"
+    FULFILLMENT_STATUS_CHOICES = [
+        (FULFILLMENT_PENDING, "Pending"),
+        (FULFILLMENT_PROCESSING, "Processing"),
+        (FULFILLMENT_DELIVERED, "Delivered"),
+    ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="orders")
     order_number = models.CharField(max_length=20, unique=True, editable=False)
+    tracking_id = models.CharField(max_length=24, unique=True, editable=False)
+    payment_reference = models.CharField(max_length=100, unique=True, null=True, blank=True)
 
     # Delivery information captured at checkout
     full_name = models.CharField(max_length=150)
@@ -86,6 +96,9 @@ class Order(models.Model):
     payment_status = models.CharField(
         max_length=10, choices=PAYMENT_STATUS_CHOICES, default=PAYMENT_PENDING
     )
+    fulfillment_status = models.CharField(
+        max_length=12, choices=FULFILLMENT_STATUS_CHOICES, default=FULFILLMENT_PENDING
+    )
     estimated_delivery_date = models.DateField(blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -95,6 +108,8 @@ class Order(models.Model):
     def save(self, *args, **kwargs):
         if not self.order_number:
             self.order_number = f"SVA-{uuid.uuid4().hex[:8].upper()}"
+        if not self.tracking_id:
+            self.tracking_id = f"TRK-{uuid.uuid4().hex[:10].upper()}"
         if not self.estimated_delivery_date:
             self.estimated_delivery_date = (timezone.now() + timedelta(days=5)).date()
         super().save(*args, **kwargs)
