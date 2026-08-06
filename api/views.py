@@ -7,6 +7,9 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.authtoken.models import Token
 
+import requests
+from django.conf import settings
+
 from .models import Category, Product, Cart, CartItem, Order, OrderItem
 from .serializers import (
     RegisterSerializer, LoginSerializer, UserSerializer,
@@ -177,10 +180,10 @@ class CheckoutView(APIView):
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
 
+
+
 class PaystackVerifyView(APIView):
-    """Receives payment verification from the frontend and fulfills the order.
-    The frontend handles Paystack verification directly using its own key.
-    """
+    """Verifies payment directly with Paystack's API before marking an order paid."""
 
     permission_classes = [permissions.IsAuthenticated]
 
@@ -196,6 +199,23 @@ class PaystackVerifyView(APIView):
 
         if order.payment_status == Order.PAYMENT_PAID:
             return Response(OrderSerializer(order).data)
+
+        # Verify with Paystack's servers — never trust the frontend alone.
+        paystack_response = requests.get(
+            f"https://api.paystack.co/transaction/verify/{reference}",
+            headers={"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}"},
+        )
+        data = paystack_response.json()
+
+        paid_ok = data.get("status") is True and data.get("data", {}).get("status") == "success"
+        # Also confirm the amount actually paid matches the order total (in kobo).
+        expected_kobo = int(order.total_amount * 100)
+        amount_ok = paid_ok and data["data"].get("amount") == expected_kobo
+
+        if not amount_ok:
+            order.payment_status = Order.PAYMENT_FAILED
+            order.save(update_fields=["payment_status"])
+            return Response({"detail": "Payment could not be verified."}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
             order.payment_status = Order.PAYMENT_PAID
