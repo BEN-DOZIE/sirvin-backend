@@ -5,8 +5,10 @@ cloudinary==1.45.0
 Django==5.2.16
 django-cors-headers==4.9.0
 djangorestframework==3.17.1
+gunicorn==26.0.0
 idna==3.18
 mysqlclient==2.2.8
+packaging==26.3
 pillow==12.3.0
 python-decouple==3.8
 python-dotenv==1.2.2
