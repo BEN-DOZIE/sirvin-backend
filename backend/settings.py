@@ -17,11 +17,26 @@ import cloudinary
 
 load_dotenv()   # Load variables from .env
 
+import os
 
 
+
+
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    ".onrender.com",
+]
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+
+
+
 
 
 # Quick-start development settings - unsuitable for production
@@ -35,7 +50,6 @@ PAYSTACK_SECRET_KEY = config('PAYSTACK_SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', cast=bool)
 
-ALLOWED_HOSTS = []
 
 
 # Application definition
@@ -148,7 +162,7 @@ REST_FRAMEWORK = {
 # Allows your React frontend (running on a different port/domain) to call this API.
 # PRODUCTION CHECKLIST: before deploying, replace this with an explicit
 # CORS_ALLOWED_ORIGINS list containing your real frontend domain, e.g.:
-#   CORS_ALLOWED_ORIGINS = ["https://sirvin-autos.vercel.app"]
+#   CORS_ALLOWED_ORIGINS = ["https://sirvin-autos.vercel.app", "https://sirvin-backend.onrender.com/api"]
 CORS_ALLOW_ALL_ORIGINS = True
 
 
